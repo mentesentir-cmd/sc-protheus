@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from "react";
 import { SCRow, processFile, exportToExcel } from "@/lib/processExcel";
-import { getDefaultRules } from "@/lib/classify";
+import { fetchKeywordRules } from "@/lib/classify";
 import DataTable from "@/components/DataTable";
 import SummaryPanel from "@/components/SummaryPanel";
 
@@ -28,7 +28,7 @@ export default function Home({ onRules, onPortfolio }: HomeProps) {
     setFilterComprador("");
     setFileName(file.name);
     try {
-      const rules = getDefaultRules();
+      const rules = await fetchKeywordRules();
       const { rows: processed, errors: errs } = await processFile(file, rules);
       setRows(processed);
       setErrors(errs);

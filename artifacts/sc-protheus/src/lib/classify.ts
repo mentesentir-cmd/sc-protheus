@@ -8,11 +8,12 @@ export interface ClassificationEntry {
 }
 
 export interface KeywordRule {
-  id: string;
+  id: number;
   keyword: string;
   compradora: string;
   grupo: string;
   matchType: "contains" | "startsWith" | "endsWith";
+  priority: number;
 }
 
 export interface ClassificationResult {
@@ -28,27 +29,21 @@ const classificationMap = new Map<string, ClassificationEntry>();
 
 function resolveCompradora(raw: string, grupo: string): string {
   const up = raw.toUpperCase().trim();
-  if (up === "VALERIA" || up === "VALERIA" || up === "TESTE" || up === "") {
+  if (up === "VALERIA" || up === "TESTE" || up === "") {
     return getCompradoraByGrupo(grupo) ?? "";
   }
   if (up === "DAY") return "DAYANE";
   return up;
 }
 
-export function getDefaultRules(): KeywordRule[] {
-  const stored = localStorage.getItem("sc_keyword_rules");
-  if (stored) {
-    try {
-      return JSON.parse(stored);
-    } catch {
-      return [];
-    }
+export async function fetchKeywordRules(): Promise<KeywordRule[]> {
+  try {
+    const res = await fetch("/api/keyword-rules");
+    if (!res.ok) return [];
+    return res.json();
+  } catch {
+    return [];
   }
-  return [];
-}
-
-export function saveRules(rules: KeywordRule[]): void {
-  localStorage.setItem("sc_keyword_rules", JSON.stringify(rules));
 }
 
 export function classify(
@@ -71,7 +66,8 @@ export function classify(
   }
 
   const descUpper = descricao.toUpperCase().trim();
-  for (const rule of keywordRules) {
+  const sorted = [...keywordRules].sort((a, b) => a.priority - b.priority || a.id - b.id);
+  for (const rule of sorted) {
     const kw = rule.keyword.toUpperCase().trim();
     let match = false;
     if (rule.matchType === "contains") match = descUpper.includes(kw);
