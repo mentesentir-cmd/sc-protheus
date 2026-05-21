@@ -15,7 +15,7 @@ export interface SCRow {
   dataEmissaoSerial: number | null;
   solicitante: string;
   comprador: string;
-  classificacaoSource: "base" | "rule13" | "keyword" | "portfolio" | "unclassified";
+  classificacaoSource: "base" | "rule13" | "keyword" | "codePrefix" | "portfolio" | "unclassified";
 }
 
 function excelDateToJS(serial: number): Date {

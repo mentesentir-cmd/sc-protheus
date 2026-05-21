@@ -12,14 +12,14 @@ export interface KeywordRule {
   keyword: string;
   compradora: string;
   grupo: string;
-  matchType: "contains" | "startsWith" | "endsWith";
+  matchType: "contains" | "startsWith" | "endsWith" | "codePrefix";
   priority: number;
 }
 
 export interface ClassificationResult {
   grupo: string;
   compradora: string;
-  source: "base" | "rule13" | "keyword" | "portfolio" | "unclassified";
+  source: "base" | "rule13" | "keyword" | "codePrefix" | "portfolio" | "unclassified";
 }
 
 const classificationMap = new Map<string, ClassificationEntry>();
@@ -30,14 +30,11 @@ const classificationMap = new Map<string, ClassificationEntry>();
 /**
  * Resolve compradora a partir do grupo e do valor raw do JSON.
  * A CARTEIRA (portfolio) é sempre a fonte autoritativa.
- * O campo compradora do JSON é apenas fallback para grupos não mapeados.
  */
 function resolveCompradora(raw: string, grupo: string): string {
-  // 1. Carteira é a autoridade: se o grupo está mapeado, usa sem questionar
   const fromPortfolio = getCompradoraByGrupo(grupo);
   if (fromPortfolio) return fromPortfolio;
 
-  // 2. Fallback: usa o valor do classification.json apenas para grupos desconhecidos
   const up = raw.toUpperCase().trim();
   if (up === "VALERIA" || up === "TESTE" || up === "") return "";
   if (up === "DAY") return "DAYANE";
@@ -75,17 +72,30 @@ export function classify(
     return { grupo: "ASSISTENCIA", compradora: "DAYANE", source: "rule13" };
   }
 
-  // 3. Palavras-chave configuradas (banco de dados), em ordem de prioridade
+  // 3. Palavras-chave configuradas (banco de dados), em ordem de prioridade.
+  //    Inclui "codePrefix" (match contra código do produto) e os demais (match contra descrição).
   const descUpper = descricao.toUpperCase().trim();
   const sorted = [...keywordRules].sort((a, b) => a.priority - b.priority || a.id - b.id);
+
   for (const rule of sorted) {
     const kw = rule.keyword.toUpperCase().trim();
     let match = false;
-    if (rule.matchType === "contains") match = descUpper.includes(kw);
-    else if (rule.matchType === "startsWith") match = descUpper.startsWith(kw);
-    else if (rule.matchType === "endsWith") match = descUpper.endsWith(kw);
+    if (rule.matchType === "codePrefix") {
+      match = code.startsWith(kw.toLowerCase());
+    } else if (rule.matchType === "contains") {
+      match = descUpper.includes(kw);
+    } else if (rule.matchType === "startsWith") {
+      match = descUpper.startsWith(kw);
+    } else if (rule.matchType === "endsWith") {
+      match = descUpper.endsWith(kw);
+    }
     if (match) {
-      return { grupo: rule.grupo || entry?.grupo || "", compradora: rule.compradora, source: "keyword" };
+      const source = rule.matchType === "codePrefix" ? "codePrefix" : "keyword";
+      return {
+        grupo: rule.grupo || entry?.grupo || "",
+        compradora: rule.compradora,
+        source,
+      };
     }
   }
 

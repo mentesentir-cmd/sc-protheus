@@ -10,6 +10,7 @@ const MATCH_LABELS: Record<string, string> = {
   contains: "Contém",
   startsWith: "Começa com",
   endsWith: "Termina com",
+  codePrefix: "Prefixo de código",
 };
 
 async function apiGet(): Promise<KeywordRule[]> {
@@ -171,6 +172,7 @@ export default function Rules({ onBack }: RulesPageProps) {
                 <option value="contains">Contém</option>
                 <option value="startsWith">Começa com</option>
                 <option value="endsWith">Termina com</option>
+                <option value="codePrefix">Prefixo de código (ex: 20.01.)</option>
               </select>
             </div>
             <div>

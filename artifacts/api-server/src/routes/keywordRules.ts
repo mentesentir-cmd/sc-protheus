@@ -9,7 +9,7 @@ const bodySchema = z.object({
   keyword: z.string().min(1),
   compradora: z.string().min(1),
   grupo: z.string().default(""),
-  matchType: z.enum(["contains", "startsWith", "endsWith"]).default("contains"),
+  matchType: z.enum(["contains", "startsWith", "endsWith", "codePrefix"]).default("contains"),
   priority: z.number().int().default(0),
 });
 
