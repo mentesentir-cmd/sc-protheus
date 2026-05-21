@@ -12,6 +12,7 @@ const SOURCE_BADGE: Record<string, { bg: string; text: string; label: string }> 
   base:          { bg: "bg-emerald-100", text: "text-emerald-700", label: "Base" },
   rule13:        { bg: "bg-blue-100",    text: "text-blue-700",    label: "Reg.13" },
   keyword:       { bg: "bg-violet-100",  text: "text-violet-700",  label: "Kw" },
+  portfolio:     { bg: "bg-cyan-100",    text: "text-cyan-700",    label: "Carteira" },
   unclassified:  { bg: "bg-amber-100",   text: "text-amber-700",   label: "?" },
 };
 
