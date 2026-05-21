@@ -30,7 +30,7 @@ export default function SummaryPanel({ rows, filterComprador, onFilterChange }: 
     if (row.dataEmissao) {
       const now = new Date();
       now.setHours(0, 0, 0, 0);
-      if ((now.getTime() - row.dataEmissao.getTime()) / 86400000 > 7) expiredCount++;
+      if ((now.getTime() - row.dataEmissao.getTime()) / 86400000 > 5) expiredCount++;
     }
   }
 

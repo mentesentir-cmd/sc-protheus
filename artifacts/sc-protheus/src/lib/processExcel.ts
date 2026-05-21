@@ -113,7 +113,7 @@ export function formatDate(date: Date | null): string {
   return `${d}/${m}/${y}`;
 }
 
-export function isDateExpired(date: Date | null, days = 7): boolean {
+export function isDateExpired(date: Date | null, days = 5): boolean {
   if (!date) return false;
   const now = new Date();
   now.setHours(0, 0, 0, 0);

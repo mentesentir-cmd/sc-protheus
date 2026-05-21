@@ -45,6 +45,7 @@ interface RuleModal {
   descricao: string;
   compradora: string;
   keyword: string;
+  grupo: string;
 }
 
 export default function DataTable({ rows, filterComprador }: DataTableProps) {
@@ -57,6 +58,7 @@ export default function DataTable({ rows, filterComprador }: DataTableProps) {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [ruleModal, setRuleModal] = useState<RuleModal | null>(null);
   const [modalKeyword, setModalKeyword] = useState("");
+  const [modalGrupo, setModalGrupo] = useState("");
   const [savingRule, setSavingRule] = useState(false);
   const [savedKeys, setSavedKeys] = useState<Set<string>>(new Set());
   const [saveError, setSaveError] = useState(false);
@@ -67,7 +69,10 @@ export default function DataTable({ rows, filterComprador }: DataTableProps) {
   }, [editingKey]);
 
   useEffect(() => {
-    if (ruleModal) setModalKeyword(ruleModal.keyword);
+    if (ruleModal) {
+      setModalKeyword(ruleModal.keyword);
+      setModalGrupo(ruleModal.grupo);
+    }
   }, [ruleModal]);
 
   // Close edit on outside click
@@ -99,6 +104,7 @@ export default function DataTable({ rows, filterComprador }: DataTableProps) {
       descricao: row.descricao,
       compradora: newCompradora,
       keyword: suggestKeyword(row.descricao),
+      grupo: row.grupo ?? "",
     });
     setSaveError(false);
   }
@@ -114,7 +120,7 @@ export default function DataTable({ rows, filterComprador }: DataTableProps) {
         body: JSON.stringify({
           keyword: modalKeyword.trim().toUpperCase(),
           compradora: ruleModal.compradora,
-          grupo: "",
+          grupo: modalGrupo.trim().toUpperCase(),
           matchType: "startsWith",
           priority: 400,
         }),
@@ -208,7 +214,7 @@ export default function DataTable({ rows, filterComprador }: DataTableProps) {
             </p>
             <div className="mb-3">
               <label className="block text-[10px] font-semibold text-slate-500 mb-1 uppercase tracking-wide">
-                Palavra-chave (começa com)
+                Palavra-chave (descrição começa com)
               </label>
               <input
                 type="text"
@@ -221,6 +227,18 @@ export default function DataTable({ rows, filterComprador }: DataTableProps) {
               <p className="text-[10px] text-slate-400 mt-1">
                 Original: "{ruleModal.descricao.substring(0, 60)}{ruleModal.descricao.length > 60 ? "…" : ""}"
               </p>
+            </div>
+            <div className="mb-3">
+              <label className="block text-[10px] font-semibold text-slate-500 mb-1 uppercase tracking-wide">
+                Grupo do material <span className="text-slate-400 font-normal normal-case">(opcional)</span>
+              </label>
+              <input
+                type="text"
+                value={modalGrupo}
+                onChange={(e) => setModalGrupo(e.target.value)}
+                placeholder="Ex: FERRAGEM, GN, MANUTENCAO..."
+                className="w-full px-3 py-1.5 text-[11px] border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary placeholder:text-slate-300"
+              />
             </div>
             {saveError && (
               <p className="text-[11px] text-red-600 mb-2">✕ Erro ao salvar. Tente novamente.</p>
@@ -298,7 +316,7 @@ export default function DataTable({ rows, filterComprador }: DataTableProps) {
                 const key = rowKey(row);
                 const comprador = corrections[key] ?? row.comprador;
                 const isCorrected = key in corrections;
-                const expired = isDateExpired(row.dataEmissao, 7);
+                const expired = isDateExpired(row.dataEmissao, 5);
                 const isEven = idx % 2 === 0;
                 const badge = SOURCE_BADGE[isCorrected ? "keyword" : row.classificacaoSource];
                 const isEditing = editingKey === key;
