@@ -1,4 +1,5 @@
 import classificationData from "../data/classification.json";
+import { getCompradoraByGrupo } from "../data/portfolio";
 
 export interface ClassificationEntry {
   codigo: string;
@@ -25,6 +26,15 @@ const classificationMap = new Map<string, ClassificationEntry>();
   classificationMap.set(entry.codigo.toLowerCase().trim(), entry);
 });
 
+function resolveCompradora(raw: string, grupo: string): string {
+  const up = raw.toUpperCase().trim();
+  if (up === "VALERIA" || up === "VALERIA" || up === "TESTE" || up === "") {
+    return getCompradoraByGrupo(grupo) ?? "";
+  }
+  if (up === "DAY") return "DAYANE";
+  return up;
+}
+
 export function getDefaultRules(): KeywordRule[] {
   const stored = localStorage.getItem("sc_keyword_rules");
   if (stored) {
@@ -49,20 +59,15 @@ export function classify(
   const code = produto.toLowerCase().trim();
 
   const entry = classificationMap.get(code);
-  if (entry && entry.compradora && entry.compradora !== "TESTE") {
-    return {
-      grupo: entry.grupo,
-      compradora: entry.compradora,
-      source: "base",
-    };
+  if (entry) {
+    const compradora = resolveCompradora(entry.compradora, entry.grupo);
+    if (compradora) {
+      return { grupo: entry.grupo, compradora, source: "base" };
+    }
   }
 
   if (code.startsWith("13")) {
-    return {
-      grupo: "ASSISTENCIA",
-      compradora: "DAYANE",
-      source: "rule13",
-    };
+    return { grupo: "ASSISTENCIA", compradora: "DAYANE", source: "rule13" };
   }
 
   const descUpper = descricao.toUpperCase().trim();
@@ -73,19 +78,18 @@ export function classify(
     else if (rule.matchType === "startsWith") match = descUpper.startsWith(kw);
     else if (rule.matchType === "endsWith") match = descUpper.endsWith(kw);
     if (match) {
-      return {
-        grupo: rule.grupo,
-        compradora: rule.compradora,
-        source: "keyword",
-      };
+      return { grupo: rule.grupo, compradora: rule.compradora, source: "keyword" };
     }
   }
 
-  return {
-    grupo: entry?.grupo || "",
-    compradora: "",
-    source: "unclassified",
-  };
+  if (entry?.grupo) {
+    const compradora = getCompradoraByGrupo(entry.grupo);
+    if (compradora) {
+      return { grupo: entry.grupo, compradora, source: "base" };
+    }
+  }
+
+  return { grupo: entry?.grupo || "", compradora: "", source: "unclassified" };
 }
 
 export function getAllGroups(): string[] {
@@ -97,10 +101,5 @@ export function getAllGroups(): string[] {
 }
 
 export function getAllCompradores(): string[] {
-  const compradores = new Set<string>();
-  (classificationData as ClassificationEntry[]).forEach((e) => {
-    if (e.compradora && e.compradora !== "TESTE") compradores.add(e.compradora);
-  });
-  compradores.add("DAYANE");
-  return Array.from(compradores).sort();
+  return ["DAYANE", "JESSICA", "EDUARDA", "YASMIM"];
 }

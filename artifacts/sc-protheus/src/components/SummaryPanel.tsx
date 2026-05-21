@@ -6,81 +6,84 @@ interface SummaryPanelProps {
   onFilterChange: (v: string) => void;
 }
 
-const COMPRADOR_COLORS: Record<string, string> = {
-  YASMIM: "bg-violet-100 text-violet-800 border-violet-300",
-  VALERIA: "bg-pink-100 text-pink-800 border-pink-300",
-  JESSICA: "bg-teal-100 text-teal-800 border-teal-300",
-  EDUARDA: "bg-orange-100 text-orange-800 border-orange-300",
-  DAY: "bg-blue-100 text-blue-800 border-blue-300",
-  DAYANE: "bg-blue-100 text-blue-800 border-blue-300",
-  "": "bg-yellow-100 text-yellow-800 border-yellow-300",
+const COMPRADOR_COLORS: Record<string, { chip: string; dot: string }> = {
+  DAYANE:  { chip: "bg-amber-100 text-amber-800 border-amber-300",   dot: "bg-amber-500" },
+  JESSICA: { chip: "bg-green-100 text-green-800 border-green-300",   dot: "bg-green-500" },
+  EDUARDA: { chip: "bg-rose-100 text-rose-800 border-rose-300",      dot: "bg-rose-500" },
+  YASMIM:  { chip: "bg-yellow-100 text-yellow-800 border-yellow-300", dot: "bg-yellow-500" },
 };
 
-function getColor(name: string) {
-  return COMPRADOR_COLORS[name.toUpperCase()] ?? "bg-slate-100 text-slate-700 border-slate-300";
+function getColors(name: string) {
+  return COMPRADOR_COLORS[name?.toUpperCase()] ?? {
+    chip: "bg-slate-100 text-slate-700 border-slate-300",
+    dot: "bg-slate-400",
+  };
 }
 
 export default function SummaryPanel({ rows, filterComprador, onFilterChange }: SummaryPanelProps) {
   const counts: Record<string, number> = {};
-  let unclassified = 0;
+  let expiredCount = 0;
 
   for (const row of rows) {
     const key = row.comprador || "NÃO CLASSIFICADO";
     counts[key] = (counts[key] || 0) + 1;
-    if (row.classificacaoSource === "unclassified") unclassified++;
+    if (row.dataEmissao) {
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      if ((now.getTime() - row.dataEmissao.getTime()) / 86400000 > 7) expiredCount++;
+    }
   }
 
   const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
 
-  const expiredCount = rows.filter((r) => {
-    if (!r.dataEmissao) return false;
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
-    return (now.getTime() - r.dataEmissao.getTime()) / 86400000 > 7;
-  }).length;
-
   return (
-    <div className="bg-white border border-border rounded-lg p-4 mb-4 shadow-sm">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mr-2">
-          Resumo:
-        </div>
+    <div className="bg-white border border-slate-200 rounded-xl p-3 mb-3 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mr-1 shrink-0">
+          Filtrar:
+        </span>
 
         <button
           onClick={() => onFilterChange("")}
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-all ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border transition-all ${
             filterComprador === ""
-              ? "bg-primary text-white border-primary shadow-sm"
-              : "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200"
+              ? "bg-slate-800 text-white border-slate-800 shadow"
+              : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
           }`}
         >
           Todos
-          <span className="bg-white/30 text-current px-1.5 py-0.5 rounded-full font-bold text-[10px]">
+          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${filterComprador === "" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
             {rows.length}
           </span>
         </button>
 
-        {sorted.map(([name, count]) => (
-          <button
-            key={name}
-            onClick={() => onFilterChange(name === "NÃO CLASSIFICADO" ? "__unclassified__" : name)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-all ${
-              filterComprador === (name === "NÃO CLASSIFICADO" ? "__unclassified__" : name)
-                ? "ring-2 ring-primary ring-offset-1 " + getColor(name === "NÃO CLASSIFICADO" ? "" : name)
-                : getColor(name === "NÃO CLASSIFICADO" ? "" : name) + " hover:opacity-80"
-            }`}
-          >
-            {name}
-            <span className="font-bold text-[10px] px-1.5 py-0.5 bg-white/50 rounded-full">
-              {count}
-            </span>
-          </button>
-        ))}
+        {sorted.map(([name, count]) => {
+          const key = name === "NÃO CLASSIFICADO" ? "__unclassified__" : name;
+          const active = filterComprador === key;
+          const { chip, dot } = name === "NÃO CLASSIFICADO"
+            ? { chip: "bg-amber-50 text-amber-700 border-amber-200", dot: "bg-amber-400" }
+            : getColors(name);
+          return (
+            <button
+              key={name}
+              onClick={() => onFilterChange(key)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border transition-all ${
+                active ? chip + " ring-2 ring-offset-1 ring-slate-400 shadow" : chip + " hover:opacity-80"
+              }`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
+              {name}
+              <span className="font-bold text-[10px] px-1.5 py-0.5 bg-white/60 rounded-full">
+                {count}
+              </span>
+            </button>
+          );
+        })}
 
         {expiredCount > 0 && (
-          <div className="ml-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border bg-red-50 text-red-700 border-red-300">
+          <div className="ml-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border bg-red-50 text-red-700 border-red-200 shrink-0">
             <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-            {expiredCount} vencida{expiredCount !== 1 ? "s" : ""} (&gt;7 dias)
+            {expiredCount} vencida{expiredCount !== 1 ? "s" : ""}
           </div>
         )}
       </div>
