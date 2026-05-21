@@ -55,10 +55,10 @@ export default function Home({ onRules }: HomeProps) {
     [handleFile]
   );
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (!rows.length) return;
     const baseName = fileName?.replace(/\.[^.]+$/, "") ?? "SC";
-    exportToExcel(rows, `${baseName}_Processada.xlsx`);
+    await exportToExcel(rows, `${baseName}_Processada.xlsx`);
   };
 
   const unclassifiedCount = rows.filter((r) => r.classificacaoSource === "unclassified").length;

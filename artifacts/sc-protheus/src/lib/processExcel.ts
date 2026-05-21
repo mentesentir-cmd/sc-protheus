@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { classify, KeywordRule } from "./classify";
 
 export interface SCRow {
@@ -16,20 +17,6 @@ export interface SCRow {
   comprador: string;
   classificacaoSource: "base" | "rule13" | "keyword" | "unclassified";
 }
-
-const COL_MAP: Record<string, string> = {
-  "numero sc": "numeroSC",
-  "item sc": "itemSC",
-  "produto": "produto",
-  "descricao": "descricao",
-  "descrição": "descricao",
-  "tp": "tp",
-  "quantidade": "quantidade",
-  "um": "um",
-  "data de emissao": "dataEmissao",
-  "data de emissão": "dataEmissao",
-  "solicitante": "solicitante",
-};
 
 function excelDateToJS(serial: number): Date {
   const date = XLSX.SSF.parse_date_code(serial);
@@ -135,38 +122,101 @@ export function isDateExpired(date: Date | null, days = 7): boolean {
   return diffDays > days;
 }
 
-export function exportToExcel(rows: SCRow[], filename = "SC_Processada.xlsx"): void {
-  const data = [
-    ["Numero SC", "Item SC", "Quantidade", "UM", "Produto", "Descrição", "Tp", "Grupo", "Data de Emissão", "Solicitante", "Comprador"],
-    ...rows.map((r) => [
-      r.numeroSC,
-      r.itemSC,
-      r.quantidade,
-      r.um,
-      r.produto,
-      r.descricao,
-      r.tp,
-      r.grupo,
-      r.dataEmissao ? formatDate(r.dataEmissao) : "",
-      r.solicitante,
-      r.comprador,
-    ]),
+export async function exportToExcel(rows: SCRow[], filename = "SC_Processada.xlsx"): Promise<void> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "SC Protheus";
+  const ws = wb.addWorksheet("SC Processada");
+
+  const columns = [
+    { header: "Numero SC",       key: "numeroSC",   width: 13 },
+    { header: "Item SC",         key: "itemSC",     width: 9  },
+    { header: "Quantidade",      key: "quantidade", width: 12 },
+    { header: "UM",              key: "um",         width: 7  },
+    { header: "Produto",         key: "produto",    width: 18 },
+    { header: "Descrição",       key: "descricao",  width: 48 },
+    { header: "Tp",              key: "tp",         width: 6  },
+    { header: "Grupo",           key: "grupo",      width: 20 },
+    { header: "Data de Emissão", key: "data",       width: 16 },
+    { header: "Solicitante",     key: "solicitante",width: 24 },
+    { header: "Comprador",       key: "comprador",  width: 15 },
   ];
 
-  const ws = XLSX.utils.aoa_to_sheet(data);
+  ws.columns = columns;
 
-  const colWidths = [12, 8, 10, 6, 16, 45, 5, 18, 14, 22, 14];
-  ws["!cols"] = colWidths.map((w) => ({ wch: w }));
+  const headerRow = ws.getRow(1);
+  columns.forEach((col, i) => {
+    const cell = headerRow.getCell(i + 1);
+    cell.value = col.header;
+    cell.font = { bold: true, size: 11, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A5F" } };
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: false };
+    cell.border = {
+      top: { style: "thin", color: { argb: "FF2D5A8E" } },
+      bottom: { style: "thin", color: { argb: "FF2D5A8E" } },
+      left: { style: "thin", color: { argb: "FF2D5A8E" } },
+      right: { style: "thin", color: { argb: "FF2D5A8E" } },
+    };
+  });
+  headerRow.height = 20;
 
-  const headerRange = XLSX.utils.decode_range(ws["!ref"] || "A1");
-  for (let c = headerRange.s.c; c <= headerRange.e.c; c++) {
-    const cell = ws[XLSX.utils.encode_cell({ r: 0, c })];
-    if (cell) {
-      cell.s = { font: { bold: true }, fill: { fgColor: { rgb: "1E3A5F" } } };
-    }
-  }
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
 
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "SC Processada");
-  XLSX.writeFile(wb, filename);
+  rows.forEach((row, rowIdx) => {
+    const expired = isDateExpired(row.dataEmissao, 7);
+    const isEven = rowIdx % 2 === 0;
+    const bgColor = isEven ? "FFFFFFFF" : "FFF5F7FA";
+
+    const values = [
+      row.numeroSC,
+      row.itemSC,
+      row.quantidade,
+      row.um,
+      row.produto,
+      row.descricao,
+      row.tp,
+      row.grupo,
+      row.dataEmissao ? formatDate(row.dataEmissao) : "",
+      row.solicitante,
+      row.comprador,
+    ];
+
+    const excelRow = ws.addRow(values);
+    excelRow.height = 16;
+
+    excelRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+      cell.font = {
+        size: 11,
+        color: colNumber === 9 && expired ? { argb: "FFDC2626" } : { argb: "FF1E293B" },
+        bold: colNumber === 9 && expired,
+      };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: colNumber === 9 && expired ? "FFFFF0F0" : bgColor },
+      };
+      cell.alignment = { vertical: "middle", wrapText: false };
+      cell.border = {
+        top: { style: "hair", color: { argb: "FFE2E8F0" } },
+        bottom: { style: "hair", color: { argb: "FFE2E8F0" } },
+        left: { style: "hair", color: { argb: "FFE2E8F0" } },
+        right: { style: "hair", color: { argb: "FFE2E8F0" } },
+      };
+    });
+  });
+
+  ws.views = [{ state: "frozen", ySplit: 1 }];
+
+  ws.autoFilter = { from: "A1", to: `K1` };
+
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }
