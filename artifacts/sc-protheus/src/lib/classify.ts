@@ -19,7 +19,7 @@ export interface KeywordRule {
 export interface ClassificationResult {
   grupo: string;
   compradora: string;
-  source: "base" | "rule13" | "keyword" | "unclassified";
+  source: "base" | "rule13" | "keyword" | "portfolio" | "unclassified";
 }
 
 const classificationMap = new Map<string, ClassificationEntry>();
@@ -27,11 +27,19 @@ const classificationMap = new Map<string, ClassificationEntry>();
   classificationMap.set(entry.codigo.toLowerCase().trim(), entry);
 });
 
+/**
+ * Resolve compradora a partir do grupo e do valor raw do JSON.
+ * A CARTEIRA (portfolio) é sempre a fonte autoritativa.
+ * O campo compradora do JSON é apenas fallback para grupos não mapeados.
+ */
 function resolveCompradora(raw: string, grupo: string): string {
+  // 1. Carteira é a autoridade: se o grupo está mapeado, usa sem questionar
+  const fromPortfolio = getCompradoraByGrupo(grupo);
+  if (fromPortfolio) return fromPortfolio;
+
+  // 2. Fallback: usa o valor do classification.json apenas para grupos desconhecidos
   const up = raw.toUpperCase().trim();
-  if (up === "VALERIA" || up === "TESTE" || up === "") {
-    return getCompradoraByGrupo(grupo) ?? "";
-  }
+  if (up === "VALERIA" || up === "TESTE" || up === "") return "";
   if (up === "DAY") return "DAYANE";
   return up;
 }
@@ -53,6 +61,7 @@ export function classify(
 ): ClassificationResult {
   const code = produto.toLowerCase().trim();
 
+  // 1. Base de materiais (compradora sempre resolvida pela carteira)
   const entry = classificationMap.get(code);
   if (entry) {
     const compradora = resolveCompradora(entry.compradora, entry.grupo);
@@ -61,10 +70,12 @@ export function classify(
     }
   }
 
+  // 2. Regra do "13" → DAYANE (Assistência)
   if (code.startsWith("13")) {
     return { grupo: "ASSISTENCIA", compradora: "DAYANE", source: "rule13" };
   }
 
+  // 3. Palavras-chave configuradas (banco de dados), em ordem de prioridade
   const descUpper = descricao.toUpperCase().trim();
   const sorted = [...keywordRules].sort((a, b) => a.priority - b.priority || a.id - b.id);
   for (const rule of sorted) {
@@ -74,14 +85,15 @@ export function classify(
     else if (rule.matchType === "startsWith") match = descUpper.startsWith(kw);
     else if (rule.matchType === "endsWith") match = descUpper.endsWith(kw);
     if (match) {
-      return { grupo: rule.grupo, compradora: rule.compradora, source: "keyword" };
+      return { grupo: rule.grupo || entry?.grupo || "", compradora: rule.compradora, source: "keyword" };
     }
   }
 
+  // 4. Fallback: grupo do material → carteira
   if (entry?.grupo) {
     const compradora = getCompradoraByGrupo(entry.grupo);
     if (compradora) {
-      return { grupo: entry.grupo, compradora, source: "base" };
+      return { grupo: entry.grupo, compradora, source: "portfolio" };
     }
   }
 
