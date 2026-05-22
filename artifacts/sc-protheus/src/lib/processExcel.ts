@@ -163,7 +163,7 @@ export async function exportToExcel(rows: SCRow[], filename = "SC_Processada.xls
   today.setHours(0, 0, 0, 0);
 
   rows.forEach((row, rowIdx) => {
-    const expired = isDateExpired(row.dataEmissao, 7);
+    const expired = isDateExpired(row.dataEmissao, 5);
     const isEven = rowIdx % 2 === 0;
     const bgColor = isEven ? "FFFFFFFF" : "FFF5F7FA";
 
