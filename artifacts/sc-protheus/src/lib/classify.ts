@@ -43,12 +43,36 @@ function resolveCompradora(raw: string, grupo: string): string {
 
 export async function fetchKeywordRules(): Promise<KeywordRule[]> {
   try {
-    const res = await fetch("/api/keyword-rules");
+    const res = await fetch("/api/keyword-rules", { cache: "no-store" });
     if (!res.ok) return [];
     return res.json();
   } catch {
     return [];
   }
+}
+
+/**
+ * Ordena as regras por especificidade:
+ *   1. startsWith  — mais específico (match no início)
+ *   2. codePrefix  — match no código do produto
+ *   3. contains    — mais genérico (qualquer posição)
+ *   4. endsWith    — match no final
+ * Dentro de cada tipo, ordena por prioridade (menor número = maior prioridade).
+ * Isso garante que uma regra criada pelo usuário (startsWith) nunca perca
+ * para uma regra genérica de contains, independente do número de prioridade.
+ */
+function sortRulesBySpecificity(rules: KeywordRule[]): KeywordRule[] {
+  const order: Record<KeywordRule["matchType"], number> = {
+    startsWith: 0,
+    codePrefix: 1,
+    contains: 2,
+    endsWith: 3,
+  };
+  return [...rules].sort((a, b) => {
+    const typeOrder = order[a.matchType] - order[b.matchType];
+    if (typeOrder !== 0) return typeOrder;
+    return a.priority - b.priority || a.id - b.id;
+  });
 }
 
 export function classify(
@@ -57,9 +81,19 @@ export function classify(
   keywordRules: KeywordRule[]
 ): ClassificationResult {
   const code = produto.toLowerCase().trim();
-
-  // 1. Base de materiais (compradora sempre resolvida pela carteira)
   const entry = classificationMap.get(code);
+
+  // 1. Regra do "13" → DAYANE (SEMPRE tem prioridade, mesmo que o item
+  //    esteja na base com outro grupo — código começando com 13 é Assistência)
+  if (code.startsWith("13")) {
+    return {
+      grupo: entry?.grupo || "ASSISTENCIA",
+      compradora: "DAYANE",
+      source: "rule13",
+    };
+  }
+
+  // 2. Base de materiais (compradora resolvida pela carteira)
   if (entry) {
     const compradora = resolveCompradora(entry.compradora, entry.grupo);
     if (compradora) {
@@ -67,15 +101,11 @@ export function classify(
     }
   }
 
-  // 2. Regra do "13" → DAYANE (Assistência)
-  if (code.startsWith("13")) {
-    return { grupo: "ASSISTENCIA", compradora: "DAYANE", source: "rule13" };
-  }
-
-  // 3. Palavras-chave configuradas (banco de dados), em ordem de prioridade.
-  //    Inclui "codePrefix" (match contra código do produto) e os demais (match contra descrição).
+  // 3. Palavras-chave configuradas (banco de dados).
+  //    Ordenadas por especificidade: startsWith → codePrefix → contains → endsWith
+  //    Dentro de cada tipo: menor priority = verificada primeiro.
   const descUpper = descricao.toUpperCase().trim();
-  const sorted = [...keywordRules].sort((a, b) => a.priority - b.priority || a.id - b.id);
+  const sorted = sortRulesBySpecificity(keywordRules);
 
   for (const rule of sorted) {
     const kw = rule.keyword.toUpperCase().trim();

@@ -4,6 +4,7 @@ import { SCRow, formatDate, isDateExpired } from "@/lib/processExcel";
 interface DataTableProps {
   rows: SCRow[];
   filterComprador: string;
+  onRuleSaved?: () => void;
 }
 
 type SortKey = keyof SCRow | null;
@@ -48,7 +49,7 @@ interface RuleModal {
   grupo: string;
 }
 
-export default function DataTable({ rows, filterComprador }: DataTableProps) {
+export default function DataTable({ rows, filterComprador, onRuleSaved }: DataTableProps) {
   const [sortKey, setSortKey] = useState<SortKey>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [search, setSearch] = useState("");
@@ -122,12 +123,13 @@ export default function DataTable({ rows, filterComprador }: DataTableProps) {
           compradora: ruleModal.compradora,
           grupo: modalGrupo.trim().toUpperCase(),
           matchType: "startsWith",
-          priority: 400,
+          priority: -50,
         }),
       });
       if (!res.ok) throw new Error("erro");
       setSavedKeys((prev) => new Set([...prev, ruleModal.key]));
       setRuleModal(null);
+      onRuleSaved?.();
     } catch {
       setSaveError(true);
     } finally {

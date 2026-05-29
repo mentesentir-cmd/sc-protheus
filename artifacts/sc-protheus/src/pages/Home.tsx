@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from "react";
 import { SCRow, processFile, exportToExcel } from "@/lib/processExcel";
-import { fetchKeywordRules } from "@/lib/classify";
+import { fetchKeywordRules, classify } from "@/lib/classify";
 import DataTable from "@/components/DataTable";
 import SummaryPanel from "@/components/SummaryPanel";
 
@@ -61,6 +61,22 @@ export default function Home({ onRules, onPortfolio }: HomeProps) {
     const baseName = fileName?.replace(/\.[^.]+$/, "") ?? "SC";
     await exportToExcel(rows, `${baseName}_Processada.xlsx`);
   };
+
+  const handleRuleSaved = useCallback(async () => {
+    if (!rows.length) return;
+    const freshRules = await fetchKeywordRules();
+    setRows((prev) =>
+      prev.map((row) => {
+        const result = classify(row.produto, row.descricao, freshRules);
+        return {
+          ...row,
+          comprador: result.compradora,
+          grupo: result.grupo || row.grupo,
+          classificacaoSource: result.source,
+        };
+      })
+    );
+  }, [rows.length]);
 
   const unclassifiedCount = rows.filter((r) => r.classificacaoSource === "unclassified").length;
 
@@ -195,7 +211,7 @@ export default function Home({ onRules, onPortfolio }: HomeProps) {
               filterComprador={filterComprador}
               onFilterChange={setFilterComprador}
             />
-            <DataTable rows={rows} filterComprador={filterComprador} />
+            <DataTable rows={rows} filterComprador={filterComprador} onRuleSaved={handleRuleSaved} />
           </>
         )}
       </main>
