@@ -40,5 +40,3 @@ externalPort = 3000
 [userenv.shared]
 
 [userenv.production]
-SUPABASE_DB_URL = "postgresql://postgres:IJH89-1%204BUU@db.qgjbcerpmzhkulryxycq.supabase.co:5432/postgres"
-SUPABASE_URL = "https://qgjbcerpmzhkulryxycq.supabase.co"
